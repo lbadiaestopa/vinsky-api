@@ -16,7 +16,7 @@ class AuthService
     {
         $user = User::where('email', $credentials['email'])->first();
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! $user->password || ! Hash::check($credentials['password'], $user->password)) {
             return null;
         }
         return $user;
