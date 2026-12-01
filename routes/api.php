@@ -23,6 +23,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/callback', [GoogleAuthController::class, 'callback']);
     });
 
+    Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])
+        ->middleware('throttle:10,1');
+
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware('signed')
         ->name('verification.verify');
