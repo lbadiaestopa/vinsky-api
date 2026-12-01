@@ -22,6 +22,15 @@ class GoogleAuthService
             );
         }
 
+        $isGmail = str_ends_with(strtolower($email), '@gmail.com');
+        $isWorkspace = ! empty($data['hd']);
+
+        if (! $isGmail && ! $isWorkspace) {
+            throw new AccessDeniedHttpException(
+                'Only Gmail and Google Workspace accounts are supported.'
+            );
+        }
+
         return DB::transaction(function () use ($googleId, $email, $data) {
             $user = User::where('google_id', $googleId)->first();
 

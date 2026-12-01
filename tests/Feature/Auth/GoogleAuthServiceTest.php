@@ -114,3 +114,59 @@ it('rejects an existing Google user with an unverified local email', function ()
     expect(fn() => $this->service->authenticate($this->googleUser))
         ->toThrow(AccessDeniedHttpException::class);
 });
+
+it('accepts a verified Google Workspace account', function () {
+    $this->googleUser->setRaw([
+        ...$this->googleUser->getRaw(),
+        'email' => 'john@company.com',
+        'hd' => 'company.com',
+    ])->map([
+        'email' => 'john@company.com',
+    ]);
+
+    $user = $this->service->authenticate($this->googleUser);
+
+    expect($user->email)->toBe('john@company.com')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+
+    $this->assertDatabaseHas('users', [
+        'email' => 'john@company.com',
+        'google_id' => '123456789',
+    ]);
+});
+
+it('rejects a Google account with an external email address', function () {
+    $this->googleUser->setRaw([
+        ...$this->googleUser->getRaw(),
+        'email' => 'john@outlook.com',
+    ])->map([
+        'email' => 'john@outlook.com',
+    ]);
+
+    expect(fn() => $this->service->authenticate($this->googleUser))
+        ->toThrow(
+            AccessDeniedHttpException::class,
+            'Only Gmail and Google Workspace accounts are supported.'
+        );
+
+    $this->assertDatabaseCount('users', 0);
+});
+
+it('rejects an unverified Google Workspace account', function () {
+    $this->googleUser->setRaw([
+        ...$this->googleUser->getRaw(),
+        'email' => 'john@company.com',
+        'hd' => 'company.com',
+        'email_verified' => false,
+    ])->map([
+        'email' => 'john@company.com',
+    ]);
+
+    expect(fn() => $this->service->authenticate($this->googleUser))
+        ->toThrow(
+            AccessDeniedHttpException::class,
+            'Google could not verify your identity.'
+        );
+
+    $this->assertDatabaseCount('users', 0);
+});
