@@ -25,6 +25,15 @@ class UpdatePasswordRequest extends FormRequest
         $validator->after(function ($validator) {
             $user = $this->user();
 
+            if (! $user->password) {
+                $validator->errors()->add(
+                    'current_password',
+                    'Your account does not have a local password.'
+                );
+
+                return;
+            }
+
             if (! Hash::check($this->current_password, $user->password)) {
                 $validator->errors()->add(
                     'current_password',

@@ -11,16 +11,25 @@ use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\ScoreController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\V1\Auth\GoogleAuthController;
 
 Route::prefix('v1')->group(function () {
 
     Route::post('/register', [RegisterController::class, 'store']);
     Route::post('/login', [LoginController::class, 'store']);
 
+    Route::middleware('web')->prefix('auth/google')->group(function () {
+        Route::get('/redirect', [GoogleAuthController::class, 'redirect']);
+        Route::get('/callback', [GoogleAuthController::class, 'callback']);
+    });
+
+    Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])
+        ->middleware('throttle:10,1');
+
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware('signed')
         ->name('verification.verify');
-        
+
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
         ->middleware('throttle:3,1');
 

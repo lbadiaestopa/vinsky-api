@@ -14,8 +14,8 @@ use Laravel\Passport\HasApiTokens;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\VerifyEmailNotification;
 
-#[Fillable(['name', 'last_name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'last_name', 'email', 'password', 'google_id'])]
+#[Hidden(['password', 'remember_token', 'google_id'])]
 class User extends Authenticatable implements OAuthenticatable, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */

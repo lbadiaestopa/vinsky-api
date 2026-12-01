@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Profile;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -25,6 +26,20 @@ class ProfileUpdateRequest extends FormRequest
         ];
     }
 
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $user = $this->user();
+
+            if ($user->google_id && $this->input('email') !== $user->email) {
+                $validator->errors()->add(
+                    'email',
+                    'Google accounts cannot change their email address.'
+                );
+            }
+        });
+    }
+
     public function bodyParameters(): array
     {
         return [
@@ -37,7 +52,7 @@ class ProfileUpdateRequest extends FormRequest
                 'example' => 'Mozart',
             ],
             'email' => [
-                'description' => "The user's new email, must be unique.",
+                'description' => "The user's email address. Must be unique and cannot be changed by Google accounts.",
                 'example' => 'mozart@member.com',
             ],
         ];
