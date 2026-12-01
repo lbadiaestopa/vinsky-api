@@ -270,3 +270,69 @@ it('does not allow an admin to delete their account', function () {
         'id' => $membership->id,
     ]);
 });
+
+it('does not allow Google users to change their email address', function () {
+
+    $user = User::factory()->create([
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@gmail.com',
+        'google_id' => '123456789',
+        'password' => null,
+    ]);
+
+    Passport::actingAs($user);
+
+    $response = $this->putJson('/api/v1/me', [
+        'name' => 'John Updated',
+        'last_name' => 'Doe Updated',
+        'email' => 'updated@example.com',
+    ]);
+
+    $response->assertStatus(422);
+
+    $response->assertJsonValidationErrors([
+        'email' => 'Google accounts cannot change their email address.',
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $user->id,
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@gmail.com',
+    ]);
+});
+
+it('allows Google users to update their profile without changing email', function () {
+
+    $user = User::factory()->create([
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@gmail.com',
+        'google_id' => '123456789',
+        'password' => null,
+    ]);
+
+    Passport::actingAs($user);
+
+    $response = $this->putJson('/api/v1/me', [
+        'name' => 'John Updated',
+        'last_name' => 'Doe Updated',
+        'email' => 'john@gmail.com',
+    ]);
+
+    $response->assertStatus(200);
+
+    $response->assertJsonFragment([
+        'name' => 'John Updated',
+        'last_name' => 'Doe Updated',
+        'email' => 'john@gmail.com',
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $user->id,
+        'name' => 'John Updated',
+        'last_name' => 'Doe Updated',
+        'email' => 'john@gmail.com',
+    ]);
+});
