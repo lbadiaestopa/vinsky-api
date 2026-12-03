@@ -3,10 +3,9 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
+use App\Exceptions\GoogleAuthException;
 use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class GoogleAuthService
 {
@@ -17,7 +16,8 @@ class GoogleAuthService
         $data = $googleUser->getRaw();
 
         if (! $googleId || ! $email || ($data['email_verified'] ?? false) !== true) {
-            throw new AccessDeniedHttpException(
+            throw new GoogleAuthException(
+                'identity_not_verified',
                 'Google could not verify your identity.'
             );
         }
@@ -26,7 +26,8 @@ class GoogleAuthService
         $isWorkspace = ! empty($data['hd']);
 
         if (! $isGmail && ! $isWorkspace) {
-            throw new AccessDeniedHttpException(
+            throw new GoogleAuthException(
+                'unsupported_account',
                 'Only Gmail and Google Workspace accounts are supported.'
             );
         }
@@ -36,7 +37,8 @@ class GoogleAuthService
 
             if ($user) {
                 if (! $user->hasVerifiedEmail()) {
-                    throw new AccessDeniedHttpException(
+                    throw new GoogleAuthException(
+                        'email_not_verified',
                         'Please verify your email address before logging in.'
                     );
                 }
@@ -45,8 +47,10 @@ class GoogleAuthService
             }
 
             if (User::where('email', $email)->exists()) {
-                throw new ConflictHttpException(
-                    'An account with this email already exists. Please use your usual login method.'
+                throw new GoogleAuthException(
+                    'account_exists',
+                    'An account with this email already exists. Please use your usual login method.',
+                    409
                 );
             }
 

@@ -15,6 +15,8 @@ use App\Http\Requests\Api\V1\Auth\GoogleExchangeRequest;
 use App\Services\Auth\GoogleAuthCodeService;
 use App\Services\Auth\AuthService;
 use App\Models\User;
+use App\Exceptions\GoogleAuthException;
+use Throwable;
 
 class GoogleAuthController extends Controller
 {
@@ -34,43 +36,56 @@ class GoogleAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(Request $request): JsonResponse|RedirectResponse
+    public function callback(Request $request): RedirectResponse
     {
         if ($request->has('error')) {
-            return response()->json([
-                'message' => 'Google authentication was cancelled or denied.',
-            ], 400);
+            $request->session()->forget(['state', 'google_auth_code_challenge']);
+
+            return $this->redirectToFrontend([
+                'error' => 'authentication_cancelled',
+            ]);
         }
 
         try {
             $googleUser = Socialite::driver('google')->user();
+
+            $codeChallenge = $request->session()->pull(
+                'google_auth_code_challenge'
+            );
+
+            if (! $codeChallenge) {
+                return $this->redirectToFrontend([
+                    'error' => 'invalid_request',
+                ]);
+            }
+
+            $user = $this->googleAuthService->authenticate($googleUser);
+
+            $code = $this->googleAuthCodeService->generate(
+                $user->id,
+                $codeChallenge
+            );
+
+            return $this->redirectToFrontend([
+                'code' => $code,
+            ]);
         } catch (InvalidStateException) {
-            return response()->json([
-                'message' => 'Invalid authentication state.',
-            ], 403);
+            return $this->redirectToFrontend([
+                'error' => 'invalid_state',
+            ]);
+        } catch (GoogleAuthException $exception) {
+            return $this->redirectToFrontend([
+                'error' => $exception->errorCode,
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->redirectToFrontend([
+                'error' => 'authentication_failed',
+            ]);
+        } finally {
+            $request->session()->forget(['state', 'google_auth_code_challenge']);
         }
-
-        $codeChallenge = $request->session()->pull('google_auth_code_challenge');
-
-        if (! $codeChallenge) {
-            return response()->json([
-                'message' => 'Missing authentication code challenge.',
-            ], 400);
-        }
-
-        $user = $this->googleAuthService->authenticate($googleUser);
-
-        $code = $this->googleAuthCodeService->generate(
-            $user->id,
-            $codeChallenge
-        );
-
-        return redirect()->away(
-            config('app.frontend_url') . '/auth/callback?code=' . $code
-        )->withHeaders([
-            'Cache-Control' => 'no-store',
-            'Referrer-Policy' => 'no-referrer',
-        ]);
     }
 
     public function exchange(GoogleExchangeRequest $request): JsonResponse
@@ -98,5 +113,17 @@ class GoogleAuthController extends Controller
             'user' => new UserResource($user),
             'token' => $this->authService->issueToken($user),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    private function redirectToFrontend(array $parameters): RedirectResponse
+    {
+        return redirect()->away(
+            rtrim(config('app.frontend_url'), '/')
+                . '/auth/callback?'
+                . http_build_query($parameters)
+        )->withHeaders([
+            'Cache-Control' => 'no-store',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
     }
 }
