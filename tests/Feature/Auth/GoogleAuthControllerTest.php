@@ -7,11 +7,16 @@ use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as GoogleUser;
+use App\Exceptions\GoogleAuthException;
+use App\Services\Auth\GoogleAuthService;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    config(['cache.default' => 'array']);
+    config([
+        'cache.default' => 'array',
+        'app.frontend_url' => 'http://localhost:5173',
+    ]);
 
     $this->codeService = app(GoogleAuthCodeService::class);
     $this->codeVerifier = Str::random(64);
@@ -75,11 +80,17 @@ it('generates an authentication code after a successful Google callback', functi
         ->andReturn($this->googleUser);
 
     $response = $this->withSession([
+        'state' => 'oauth-state',
         'google_auth_code_challenge' => $this->codeChallenge,
     ])->get('/api/v1/auth/google/callback');
 
-    $response->assertStatus(302);
-    $response->assertSessionMissing('google_auth_code_challenge');
+    $response->assertStatus(302)
+        ->assertSessionMissing('google_auth_code_challenge')
+        ->assertSessionMissing('state')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('no-store');
 
     $location = $response->headers->get('Location');
 
@@ -109,18 +120,40 @@ it('rejects a Google callback with an invalid state', function () {
         ->once()
         ->andThrow(InvalidStateException::class);
 
-    $this->getJson('/api/v1/auth/google/callback')
-        ->assertStatus(403)
-        ->assertJsonPath('message', 'Invalid authentication state.');
+    $this->withSession([
+        'state' => 'oauth-state',
+        'google_auth_code_challenge' => $this->codeChallenge,
+    ])->get('/api/v1/auth/google/callback')
+        ->assertStatus(302)
+        ->assertRedirect(
+            config('app.frontend_url') . '/auth/callback?error=invalid_state'
+        )
+        ->assertSessionMissing('state')
+        ->assertSessionMissing('google_auth_code_challenge');
+
+    $this->assertDatabaseCount('users', 0);
 });
 
 it('handles cancelled Google authentication', function () {
-    $this->getJson('/api/v1/auth/google/callback?error=access_denied')
-        ->assertStatus(400)
-        ->assertJsonPath(
-            'message',
-            'Google authentication was cancelled or denied.'
-        );
+    Socialite::shouldReceive('driver')->never();
+
+    $response = $this->withSession([
+        'state' => 'oauth-state',
+        'google_auth_code_challenge' => $this->codeChallenge,
+    ])->get('/api/v1/auth/google/callback?error=access_denied');
+
+    $response->assertStatus(302)
+        ->assertRedirect(
+            config('app.frontend_url') . '/auth/callback?error=authentication_cancelled'
+        )
+        ->assertSessionMissing('state')
+        ->assertSessionMissing('google_auth_code_challenge')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('no-store');
+
+    $this->assertDatabaseCount('users', 0);
 });
 
 it('rejects a callback without a stored code challenge', function () {
@@ -133,9 +166,15 @@ it('rejects a callback without a stored code challenge', function () {
         ->once()
         ->andReturn($this->googleUser);
 
-    $this->getJson('/api/v1/auth/google/callback')
-        ->assertStatus(400)
-        ->assertJsonPath('message', 'Missing authentication code challenge.');
+    $this->withSession([
+        'state' => 'oauth-state',
+    ])->get('/api/v1/auth/google/callback')
+        ->assertStatus(302)
+        ->assertRedirect(
+            config('app.frontend_url') . '/auth/callback?error=invalid_request'
+        )
+        ->assertSessionMissing('state')
+        ->assertSessionMissing('google_auth_code_challenge');
 
     $this->assertDatabaseCount('users', 0);
 });
@@ -252,4 +291,81 @@ it('rejects an exchange for a user without a linked Google account', function ()
         'code_verifier' => $this->codeVerifier,
     ])->assertStatus(401)
         ->assertJsonMissingPath('token');
+});
+
+it('redirects to the frontend with the corresponding Google authentication error', function (
+    string $errorCode,
+    int $statusCode
+) {
+    Socialite::shouldReceive('driver')
+        ->once()
+        ->with('google')
+        ->andReturnSelf();
+
+    Socialite::shouldReceive('user')
+        ->once()
+        ->andReturn($this->googleUser);
+
+    $this->mock(GoogleAuthService::class)
+        ->shouldReceive('authenticate')
+        ->once()
+        ->with($this->googleUser)
+        ->andThrow(new GoogleAuthException(
+            $errorCode,
+            'Authentication error',
+            $statusCode
+        ));
+
+    $response = $this->withSession([
+        'state' => 'oauth-state',
+        'google_auth_code_challenge' => $this->codeChallenge,
+    ])->get('/api/v1/auth/google/callback');
+
+    $response->assertStatus(302)
+        ->assertRedirect(
+            config('app.frontend_url') . '/auth/callback?error=' . $errorCode
+        )
+        ->assertSessionMissing('state')
+        ->assertSessionMissing('google_auth_code_challenge')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('no-store');
+})->with([
+    'unverified identity' => ['identity_not_verified', 403],
+    'unsupported account' => ['unsupported_account', 403],
+    'unverified local email' => ['email_not_verified', 403],
+    'existing local account' => ['account_exists', 409],
+]);
+
+it('handles unexpected Google authentication errors without exposing internal details', function () {
+    Socialite::shouldReceive('driver')
+        ->once()
+        ->with('google')
+        ->andReturnSelf();
+
+    Socialite::shouldReceive('user')
+        ->once()
+        ->andThrow(new RuntimeException('Internal authentication error'));
+
+    $response = $this->withSession([
+        'state' => 'oauth-state',
+        'google_auth_code_challenge' => $this->codeChallenge,
+    ])->get('/api/v1/auth/google/callback');
+
+    $response->assertStatus(302)
+        ->assertRedirect(
+            config('app.frontend_url') . '/auth/callback?error=authentication_failed'
+        )
+        ->assertSessionMissing('state')
+        ->assertSessionMissing('google_auth_code_challenge')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('no-store');
+
+    expect($response->headers->get('Location'))
+        ->not->toContain('Internal authentication error');
+
+    $this->assertDatabaseCount('users', 0);
 });

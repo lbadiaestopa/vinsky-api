@@ -4,8 +4,7 @@ use App\Models\User;
 use App\Services\Auth\GoogleAuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Two\User as GoogleUser;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use App\Exceptions\GoogleAuthException;
 
 uses(RefreshDatabase::class);
 
@@ -63,7 +62,10 @@ it('rejects a Google account when its email belongs to an existing local user', 
     ]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(ConflictHttpException::class);
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('account_exists')
+                ->and($exception->getStatusCode())->toBe(409);
+        });
 
     $this->assertDatabaseCount('users', 1);
 
@@ -80,7 +82,10 @@ it('rejects a Google account with an unverified email', function () {
     ]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(AccessDeniedHttpException::class);
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('identity_not_verified')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 
     $this->assertDatabaseCount('users', 0);
 });
@@ -89,7 +94,10 @@ it('rejects a Google account without an identifier', function () {
     $this->googleUser->map(['id' => null]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(AccessDeniedHttpException::class);
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('identity_not_verified')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 
     $this->assertDatabaseCount('users', 0);
 });
@@ -98,7 +106,10 @@ it('rejects a Google account without an email address', function () {
     $this->googleUser->map(['email' => null]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(AccessDeniedHttpException::class);
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('identity_not_verified')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 
     $this->assertDatabaseCount('users', 0);
 });
@@ -112,7 +123,10 @@ it('rejects an existing Google user with an unverified local email', function ()
     ]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(AccessDeniedHttpException::class);
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('email_not_verified')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 });
 
 it('accepts a verified Google Workspace account', function () {
@@ -144,10 +158,10 @@ it('rejects a Google account with an external email address', function () {
     ]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(
-            AccessDeniedHttpException::class,
-            'Only Gmail and Google Workspace accounts are supported.'
-        );
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('unsupported_account')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 
     $this->assertDatabaseCount('users', 0);
 });
@@ -163,10 +177,10 @@ it('rejects an unverified Google Workspace account', function () {
     ]);
 
     expect(fn() => $this->service->authenticate($this->googleUser))
-        ->toThrow(
-            AccessDeniedHttpException::class,
-            'Google could not verify your identity.'
-        );
+        ->toThrow(function (GoogleAuthException $exception) {
+            expect($exception->errorCode)->toBe('identity_not_verified')
+                ->and($exception->getStatusCode())->toBe(403);
+        });
 
     $this->assertDatabaseCount('users', 0);
 });
