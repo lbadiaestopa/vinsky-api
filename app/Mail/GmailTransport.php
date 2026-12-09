@@ -6,28 +6,37 @@ use Illuminate\Support\Facades\Http;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Illuminate\Http\Client\ConnectionException;
 
 class GmailTransport extends AbstractTransport
 {
     protected function doSend(SentMessage $message): void
     {
-        $accessToken = $this->getAccessToken();
+        try {
+            $accessToken = $this->getAccessToken();
 
-        $raw = rtrim(strtr(
-            base64_encode($message->getMessage()->toString()),
-            '+/',
-            '-_'
-        ), '=');
+            $raw = rtrim(strtr(
+                base64_encode($message->getMessage()->toString()),
+                '+/',
+                '-_'
+            ), '=');
 
-        $response = Http::withToken($accessToken)
-            ->timeout(15)
-            ->post('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', [
-                'raw' => $raw,
-            ]);
+            $response = Http::withToken($accessToken)
+                ->timeout(15)
+                ->post('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', [
+                    'raw' => $raw,
+                ]);
 
-        if ($response->failed()) {
+            if ($response->failed()) {
+                throw new TransportException(
+                    'Gmail API failed to send the email. Status: ' . $response->status()
+                );
+            }
+        } catch (ConnectionException $exception) {
             throw new TransportException(
-                'Gmail API failed to send the email. Status: ' . $response->status()
+                'Unable to connect to the Gmail API.',
+                0,
+                $exception
             );
         }
     }
