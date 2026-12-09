@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1\Profile;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\Hash;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -22,6 +23,7 @@ class ProfileUpdateRequest extends FormRequest
                 'required',
                 'email',
                 Rule::unique('users')->ignore($this->user()?->id),
+                'current_password' => ['sometimes', 'required', 'string'],
             ],
         ];
     }
@@ -31,10 +33,34 @@ class ProfileUpdateRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             $user = $this->user();
 
-            if ($user->google_id && $this->input('email') !== $user->email) {
+            if ($validator->errors()->has('email')) {
+                return;
+            }
+
+            if ($this->input('email') === $user->email) {
+                return;
+            }
+
+            if ($user->google_id) {
                 $validator->errors()->add(
                     'email',
                     'Google accounts cannot change their email address.'
+                );
+
+                return;
+            }
+
+            if ($validator->errors()->has('current_password')) {
+                return;
+            }
+
+            if (
+                ! $user->password ||
+                ! Hash::check($this->input('current_password', ''), $user->password)
+            ) {
+                $validator->errors()->add(
+                    'current_password',
+                    'The current password is required and must be correct to change your email address.'
                 );
             }
         });

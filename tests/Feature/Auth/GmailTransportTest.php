@@ -5,6 +5,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mime\Email;
+use Illuminate\Http\Client\ConnectionException;
 
 beforeEach(function () {
     config([
@@ -151,4 +152,37 @@ it('throws an exception when Gmail API fails to send an email', function () {
         );
 
     Http::assertSentCount(2);
+});
+
+it('throws a transport exception when connecting to the OAuth API fails', function () {
+    Http::fake([
+        'oauth2.googleapis.com/token' => Http::failedConnection(),
+    ]);
+
+    expect(fn () => $this->transport->send($this->email))
+        ->toThrow(function (TransportException $exception) {
+            expect($exception->getMessage())
+                ->toBe('Unable to connect to the Gmail API.');
+
+            expect($exception->getPrevious())
+                ->toBeInstanceOf(ConnectionException::class);
+        });
+});
+
+it('throws a transport exception when connecting to the Gmail API fails', function () {
+    Http::fake([
+        'oauth2.googleapis.com/token' => Http::response([
+            'access_token' => 'test-access-token',
+        ], 200),
+        'gmail.googleapis.com/*' => Http::failedConnection(),
+    ]);
+
+    expect(fn () => $this->transport->send($this->email))
+        ->toThrow(function (TransportException $exception) {
+            expect($exception->getMessage())
+                ->toBe('Unable to connect to the Gmail API.');
+
+            expect($exception->getPrevious())
+                ->toBeInstanceOf(ConnectionException::class);
+        });
 });
