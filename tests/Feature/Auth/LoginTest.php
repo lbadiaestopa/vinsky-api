@@ -27,9 +27,14 @@ it('logs in a verified user successfully', function () {
             'name',
             'last_name',
             'email',
+            'is_google_account',
+            'has_local_password',
         ],
         'token',
     ]);
+
+    $response->assertJsonPath('user.is_google_account', false)
+        ->assertJsonPath('user.has_local_password', true);
 
     expect($response->json('token'))->not->toBeEmpty();
 });

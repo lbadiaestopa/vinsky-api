@@ -198,10 +198,18 @@ it('exchanges a valid authentication code for a Passport token', function () {
 
     $response->assertStatus(200)
         ->assertJsonStructure([
-            'user' => ['id', 'name', 'email'],
+            'user' => [
+                'id',
+                'name',
+                'email',
+                'is_google_account',
+                'has_local_password',
+            ],
             'token',
         ])
-        ->assertJsonPath('user.id', $user->id);
+        ->assertJsonPath('user.id', $user->id)
+        ->assertJsonPath('user.is_google_account', true)
+        ->assertJsonPath('user.has_local_password', false);
 
     $this->withToken($response->json('token'))
         ->getJson('/api/v1/me')
