@@ -5,13 +5,21 @@ use App\Models\Orchestra;
 use App\Models\Membership;
 use Laravel\Passport\Passport;
 use Illuminate\Support\Facades\Hash;
+use App\Notifications\VerifyEmailNotification;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Mailer\Exception\TransportException;
 
-it('updates the authenticated user profile', function () {
+it('updates the authenticated user profile and requires email reverification', function () {
+
+    Notification::fake();
 
     $user = User::factory()->create([
         'name' => 'John',
         'last_name' => 'Doe',
         'email' => 'john@example.com',
+        'password' => Hash::make('password'),
+        'email_verified_at' => now(),
     ]);
 
     Passport::actingAs($user);
@@ -20,6 +28,7 @@ it('updates the authenticated user profile', function () {
         'name' => 'Updated John',
         'last_name' => 'Updated Doe',
         'email' => 'updated@example.com',
+        'current_password' => 'password',
     ]);
 
     $response->assertStatus(200);
@@ -35,7 +44,15 @@ it('updates the authenticated user profile', function () {
         'name' => 'Updated John',
         'last_name' => 'Updated Doe',
         'email' => 'updated@example.com',
+        'email_verified_at' => null,
     ]);
+
+    Notification::assertSentTo(
+        $user->fresh(),
+        VerifyEmailNotification::class,
+        fn($notification, $channels, $notifiable) =>
+        $notifiable->email === 'updated@example.com'
+    );
 });
 
 it('does not allow unauthenticated users to update profile', function () {
@@ -84,11 +101,16 @@ it('does not allow updating profile with duplicate email', function () {
 
 it('allows updating profile without changing email', function () {
 
+    Notification::fake();
+
     $user = User::factory()->create([
         'name' => 'John',
         'last_name' => 'Doe',
         'email' => 'john@example.com',
+        'email_verified_at' => now()->subDays(5),
     ]);
+
+    $verifiedAt = $user->fresh()->email_verified_at;
 
     Passport::actingAs($user);
 
@@ -112,6 +134,11 @@ it('allows updating profile without changing email', function () {
         'last_name' => 'Doe Updated',
         'email' => 'john@example.com',
     ]);
+
+    expect($user->fresh()->email_verified_at->equalTo($verifiedAt))
+        ->toBeTrue();
+
+    Notification::assertNothingSent();
 });
 
 it('does not allow updating password from profile endpoint', function () {
@@ -364,3 +391,154 @@ it('returns the authenticated user profile with account attributes', function (
     'local account' => [false, true],
     'Google account' => [true, false],
 ]);
+
+it('requires a valid current password to change the email address', function (
+    array $credentials
+) {
+    Notification::fake();
+
+    $user = User::factory()->create([
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@example.com',
+        'password' => Hash::make('password'),
+        'email_verified_at' => now(),
+    ]);
+
+    $verifiedAt = $user->fresh()->email_verified_at;
+
+    Passport::actingAs($user);
+
+    $response = $this->putJson('/api/v1/me', [
+        'name' => 'Updated John',
+        'last_name' => 'Updated Doe',
+        'email' => 'updated@example.com',
+        ...$credentials,
+    ]);
+
+    $response->assertStatus(422);
+
+    $response->assertJsonValidationErrors(['current_password']);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $user->id,
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    expect($user->fresh()->email_verified_at->equalTo($verifiedAt))
+        ->toBeTrue();
+
+    Notification::assertNothingSent();
+})->with([
+    'missing password' => [[]],
+    'incorrect password' => [['current_password' => 'wrong-password']],
+]);
+
+it('revokes all user tokens after changing the email address', function () {
+
+    Notification::fake();
+
+    $user = User::factory()->create([
+        'email' => 'john@example.com',
+        'password' => Hash::make('password'),
+        'email_verified_at' => now(),
+    ]);
+
+    $firstToken = $user->createToken('first-session')->accessToken;
+    $secondToken = $user->createToken('second-session')->accessToken;
+
+    $this->withHeader('Authorization', "Bearer $firstToken")
+        ->putJson('/api/v1/me', [
+            'name' => $user->name,
+            'last_name' => $user->last_name,
+            'email' => 'updated@example.com',
+            'current_password' => 'password',
+        ])
+        ->assertStatus(200);
+
+    expect(
+        DB::table('oauth_access_tokens')
+            ->where('user_id', $user->id)
+            ->where('revoked', false)
+            ->count()
+    )->toBe(0);
+
+    $user->refresh();
+    $user->markEmailAsVerified();
+
+    foreach ([$firstToken, $secondToken] as $token) {
+        $this->app->get('auth')->forgetGuards();
+        $this->app->get('auth')->shouldUse('api');
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/me')
+            ->assertUnauthorized();
+    }
+});
+
+it('preserves user tokens when updating profile without changing email', function () {
+
+    Notification::fake();
+
+    $user = User::factory()->create([
+        'email' => 'john@example.com',
+        'email_verified_at' => now(),
+    ]);
+
+    $token = $user->createToken('auth_token')->accessToken;
+
+    $this->withHeader('Authorization', "Bearer $token")
+        ->putJson('/api/v1/me', [
+            'name' => 'Updated John',
+            'last_name' => $user->last_name,
+            'email' => $user->email,
+        ])
+        ->assertStatus(200);
+
+    $this->app->get('auth')->forgetGuards();
+    $this->app->get('auth')->shouldUse('api');
+
+    $this->withHeader('Authorization', "Bearer $token")
+        ->getJson('/api/v1/me')
+        ->assertStatus(200);
+
+    Notification::assertNothingSent();
+});
+
+it('preserves profile changes when sending the verification email fails', function () {
+
+    Notification::shouldReceive('send')
+        ->once()
+        ->andThrow(new TransportException('Unable to send verification email.'));
+
+    $user = User::factory()->create([
+        'name' => 'John',
+        'last_name' => 'Doe',
+        'email' => 'john@example.com',
+        'password' => Hash::make('password'),
+        'email_verified_at' => now(),
+    ]);
+
+    Passport::actingAs($user);
+
+    $response = $this->putJson('/api/v1/me', [
+        'name' => 'Updated John',
+        'last_name' => 'Updated Doe',
+        'email' => 'updated@example.com',
+        'current_password' => 'password',
+    ]);
+
+    $response->assertStatus(200);
+
+    $response->assertJsonPath('data.email', 'updated@example.com');
+
+    $this->assertDatabaseHas('users', [
+        'id' => $user->id,
+        'name' => 'Updated John',
+        'last_name' => 'Updated Doe',
+        'email' => 'updated@example.com',
+        'email_verified_at' => null,
+    ]);
+});
