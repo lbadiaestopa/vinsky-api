@@ -336,3 +336,31 @@ it('allows Google users to update their profile without changing email', functio
         'email' => 'john@gmail.com',
     ]);
 });
+
+it('returns the authenticated user profile with account attributes', function (
+    bool $isGoogleAccount,
+    bool $hasLocalPassword
+) {
+    $user = User::factory()->create([
+        'google_id' => $isGoogleAccount ? '123456789' : null,
+        'password' => $hasLocalPassword ? Hash::make('test-password') : null,
+        'email_verified_at' => now(),
+    ]);
+
+    Passport::actingAs($user);
+
+    $response = $this->getJson('/api/v1/me');
+
+    $response->assertStatus(200)
+        ->assertJsonPath('data.id', $user->id)
+        ->assertJsonPath('data.name', $user->name)
+        ->assertJsonPath('data.last_name', $user->last_name)
+        ->assertJsonPath('data.email', $user->email)
+        ->assertJsonPath('data.is_google_account', $isGoogleAccount)
+        ->assertJsonPath('data.has_local_password', $hasLocalPassword)
+        ->assertJsonMissingPath('data.google_id')
+        ->assertJsonMissingPath('data.password');
+})->with([
+    'local account' => [false, true],
+    'Google account' => [true, false],
+]);
