@@ -100,7 +100,17 @@ endpoints:
       subgroup: ''
       subgroupDescription: ''
       title: Login
-      description: ''
+      description: |-
+        Authenticates a user using their email address and local
+        password and returns a Laravel Passport access token.
+
+        Only users with a verified email address can log in.
+        Users who have changed their email address must verify
+        the new address before signing in again.
+
+        Accounts registered exclusively through Google cannot
+        authenticate using this endpoint and must use the
+        Google authentication flow instead.
       authenticated: false
       deprecated: false
     headers:
@@ -114,7 +124,7 @@ endpoints:
       email:
         custom: []
         name: email
-        description: "The user's email used at registration. Must be a valid email address."
+        description: "The user's current email address. It must be verified before authentication. Must be a valid email address."
         required: true
         example: beethoven@admin.com
         type: string
@@ -125,7 +135,7 @@ endpoints:
       password:
         custom: []
         name: password
-        description: "The user's password used at registration."
+        description: "The user's current local password. Accounts registered exclusively through Google must use the Google authentication flow instead."
         required: true
         example: password
         type: string
@@ -137,7 +147,365 @@ endpoints:
       email: beethoven@admin.com
       password: password
     fileParameters: []
-    responses: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: |-
+          {
+            "user": {
+              "id": 1,
+              "name": "Ludwig",
+              "last_name": "van Beethoven",
+              "email": "beethoven@admin.com",
+              "is_google_account": false,
+              "has_local_password": true
+            },
+            "token": "example-access-token"
+          }
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 401
+        content: |-
+          {
+            "message": "Invalid credentials"
+          }
+        headers: []
+        description: 'Invalid credentials or account without local password'
+      -
+        custom: []
+        status: 403
+        content: |-
+          {
+            "message": "Please verify your email address before logging in."
+          }
+        headers: []
+        description: 'Email address not verified'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The email field is required.",
+            "errors": {
+              "email": [
+                "The email field is required."
+              ]
+            }
+          }
+        headers: []
+        description: 'Validation failed'
+    responseFields:
+      user.is_google_account:
+        custom: []
+        name: user.is_google_account
+        description: 'Whether the account is associated with Google authentication.'
+        required: false
+        example: null
+        type: boolean
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      user.has_local_password:
+        custom: []
+        name: user.has_local_password
+        description: 'Whether the user has a local password.'
+        required: false
+        example: null
+        type: boolean
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      token:
+        custom: []
+        name: token
+        description: 'Laravel Passport personal access token used to authenticate subsequent API requests.'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/auth/google/redirect
+    metadata:
+      custom: []
+      groupName: Authentication
+      groupDescription: |-
+
+        Google OAuth 2.0 authentication using Laravel Socialite
+        and a secure, PKCE-inspired authorization code exchange.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Redirect to Google'
+      description: |-
+        Initiates Google OAuth 2.0 authentication and stores the
+        SHA-256 code challenge in the user's session.
+        The browser is redirected to Google's authorization page.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters:
+      code_challenge:
+        custom: []
+        name: code_challenge
+        description: 'SHA-256 hash of the code verifier generated by the frontend, encoded as a 64-character lowercase hexadecimal string. Must match the regex /^[a-f0-9]{64}$/.'
+        required: true
+        example: a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanQueryParameters:
+      code_challenge: a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 302
+        content: ''
+        headers: []
+        description: 'Redirect to Google'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The code challenge field format is invalid.",
+            "errors": {
+              "code_challenge": [
+                "The code challenge field format is invalid."
+              ]
+            }
+          }
+        headers: []
+        description: 'Invalid code challenge'
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/auth/google/callback
+    metadata:
+      custom: []
+      groupName: Authentication
+      groupDescription: |-
+
+        Google OAuth 2.0 authentication using Laravel Socialite
+        and a secure, PKCE-inspired authorization code exchange.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Google authentication callback'
+      description: |-
+        Handles Google's OAuth 2.0 callback, validates the session
+        state, and authenticates or registers the user.
+
+        On success, redirects to the frontend with a short-lived,
+        single-use authentication code.
+
+        On failure, redirects to the frontend with an error code.
+        This endpoint is intended to be called by Google as part
+        of the browser-based authentication flow.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters:
+      code:
+        custom: []
+        name: code
+        description: 'The authorization code returned by Google.'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      state:
+        custom: []
+        name: state
+        description: 'The OAuth state used to validate the authentication session.'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      error:
+        custom: []
+        name: error
+        description: 'The error returned by Google if authorization fails or is cancelled.'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 302
+        content: ''
+        headers: []
+        description: 'Successful authentication'
+      -
+        custom: []
+        status: 302
+        content: ''
+        headers: []
+        description: 'Authentication failed or cancelled'
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/auth/google/exchange
+    metadata:
+      custom: []
+      groupName: Authentication
+      groupDescription: |-
+
+        Google OAuth 2.0 authentication using Laravel Socialite
+        and a secure, PKCE-inspired authorization code exchange.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Exchange Google authentication code'
+      description: |-
+        Exchanges a single-use authentication code and its associated
+        code verifier for a Laravel Passport access token.
+
+        The authentication code expires after 60 seconds and cannot
+        be reused after a successful exchange.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      code:
+        custom: []
+        name: code
+        description: 'Single-use authentication code returned by Vinsky after successful Google authentication. It expires after 60 seconds. Must contain only letters and numbers. Must be 64 characters.'
+        required: true
+        example: aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      code_verifier:
+        custom: []
+        name: code_verifier
+        description: 'Original 64-character code verifier generated by the frontend. Its SHA-256 hash must match the code challenge submitted when initiating authentication. Must contain only letters and numbers. Must be 64 characters.'
+        required: true
+        example: a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      code: aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG
+      code_verifier: a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: |-
+          {
+            "user": {
+              "id": 1,
+              "name": "John",
+              "last_name": "Doe",
+              "email": "john@example.com",
+              "is_google_account": true,
+              "has_local_password": false
+            },
+            "token": "example-access-token"
+          }
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 401
+        content: |-
+          {
+            "message": "Invalid or expired authentication code."
+          }
+        headers: []
+        description: 'Invalid or expired authentication code'
+      -
+        custom: []
+        status: 401
+        content: |-
+          {
+            "message": "Unable to authenticate user."
+          }
+        headers: []
+        description: 'User authentication failed'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The code field is required.",
+            "errors": {
+              "code": ["The code field is required."]
+            }
+          }
+        headers: []
+        description: 'Validation failed'
+      -
+        custom: []
+        status: 429
+        content: |-
+          {
+            "message": "Too Many Attempts."
+          }
+        headers: []
+        description: 'Too many requests'
     responseFields: []
     auth: []
     controller: null

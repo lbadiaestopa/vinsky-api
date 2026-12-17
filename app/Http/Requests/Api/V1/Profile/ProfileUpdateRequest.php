@@ -70,16 +70,20 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => [
-                'description' => "The user's first name.",
-                'example' => 'Wolfgang Amadeus',
+                'description' => 'The user\'s first name.',
+                'example' => 'John',
             ],
             'last_name' => [
-                'description' => "The user's last name.",
-                'example' => 'Mozart',
+                'description' => 'The user\'s last name.',
+                'example' => 'Doe',
             ],
             'email' => [
-                'description' => "The user's email address. Must be unique and cannot be changed by Google accounts.",
-                'example' => 'mozart@member.com',
+                'description' => 'The user\'s email address. Changing it requires the current password, resets email verification, and revokes all active access tokens. Google accounts cannot change their email address.',
+                'example' => 'john@example.com',
+            ],
+            'current_password' => [
+                'description' => 'The user\'s current password. Required only when changing the email address.',
+                'example' => 'password123',
             ],
         ];
     }

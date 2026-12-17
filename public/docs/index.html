@@ -77,6 +77,15 @@
                                                                                 <li class="tocify-item level-2" data-unique="authentication-POSTapi-v1-login">
                                 <a href="#authentication-POSTapi-v1-login">Login</a>
                             </li>
+                                                                                <li class="tocify-item level-2" data-unique="authentication-GETapi-v1-auth-google-redirect">
+                                <a href="#authentication-GETapi-v1-auth-google-redirect">Redirect to Google</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="authentication-GETapi-v1-auth-google-callback">
+                                <a href="#authentication-GETapi-v1-auth-google-callback">Google authentication callback</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="authentication-POSTapi-v1-auth-google-exchange">
+                                <a href="#authentication-POSTapi-v1-auth-google-exchange">Exchange Google authentication code</a>
+                            </li>
                                                                                 <li class="tocify-item level-2" data-unique="authentication-POSTapi-v1-logout">
                                 <a href="#authentication-POSTapi-v1-logout">Logout</a>
                             </li>
@@ -233,7 +242,7 @@
     </ul>
 
     <ul class="toc-footer" id="last-updated">
-        <li>Last updated: November 24, 2026</li>
+        <li>Last updated: December 17, 2026</li>
     </ul>
 </div>
 
@@ -440,7 +449,14 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>
 </p>
 
-
+<p>Authenticates a user using their email address and local
+password and returns a Laravel Passport access token.</p>
+<p>Only users with a verified email address can log in.
+Users who have changed their email address must verify
+the new address before signing in again.</p>
+<p>Accounts registered exclusively through Google cannot
+authenticate using this endpoint and must use the
+Google authentication flow instead.</p>
 
 <span id="example-requests-POSTapi-v1-login">
 <blockquote>Example request:</blockquote>
@@ -482,7 +498,56 @@ fetch(url, {
 </span>
 
 <span id="example-responses-POSTapi-v1-login">
-</span>
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;user&quot;: {
+        &quot;id&quot;: 1,
+        &quot;name&quot;: &quot;Ludwig&quot;,
+        &quot;last_name&quot;: &quot;van Beethoven&quot;,
+        &quot;email&quot;: &quot;beethoven@admin.com&quot;,
+        &quot;is_google_account&quot;: false,
+        &quot;has_local_password&quot;: true
+    },
+    &quot;token&quot;: &quot;example-access-token&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (401, Invalid credentials or account without local password):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Invalid credentials&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (403, Email address not verified):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Please verify your email address before logging in.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Validation failed):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The email field is required.&quot;,
+    &quot;errors&quot;: {
+        &quot;email&quot;: [
+            &quot;The email field is required.&quot;
+        ]
+    }
+}</code>
+ </pre>
+    </span>
 <span id="execution-results-POSTapi-v1-login" hidden>
     <blockquote>Received response<span
                 id="execution-response-status-POSTapi-v1-login"></span>:
@@ -565,7 +630,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
                value="beethoven@admin.com"
                data-component="body">
     <br>
-<p>The user's email used at registration. Must be a valid email address. Example: <code>beethoven@admin.com</code></p>
+<p>The user's current email address. It must be verified before authentication. Must be a valid email address. Example: <code>beethoven@admin.com</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>password</code></b>&nbsp;&nbsp;
@@ -577,7 +642,573 @@ You can check the Dev Tools console for debugging information.</code></pre>
                value="password"
                data-component="body">
     <br>
-<p>The user's password used at registration. Example: <code>password</code></p>
+<p>The user's current local password. Accounts registered exclusively through Google must use the Google authentication flow instead. Example: <code>password</code></p>
+        </div>
+        </form>
+
+    <h3>Response</h3>
+    <h4 class="fancy-heading-panel"><b>Response Fields</b></h4>
+    <div style=" padding-left: 28px;  clear: unset;">
+        <details>
+            <summary style="padding-bottom: 10px;">
+                <b style="line-height: 2;"><code>user</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+
+            </summary>
+                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>is_google_account</code></b>&nbsp;&nbsp;
+<small>boolean</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Whether the account is associated with Google authentication.</p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>has_local_password</code></b>&nbsp;&nbsp;
+<small>boolean</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Whether the user has a local password.</p>
+                    </div>
+                                    </details>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>token</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Laravel Passport personal access token used to authenticate subsequent API requests.</p>
+        </div>
+                        <h2 id="authentication-GETapi-v1-auth-google-redirect">Redirect to Google</h2>
+
+<p>
+</p>
+
+<p>Initiates Google OAuth 2.0 authentication and stores the
+SHA-256 code challenge in the user's session.
+The browser is redirected to Google's authorization page.</p>
+
+<span id="example-requests-GETapi-v1-auth-google-redirect">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://localhost:8000/api/v1/auth/google/redirect?code_challenge=a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/v1/auth/google/redirect"
+);
+
+const params = {
+    "code_challenge": "a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146",
+};
+Object.keys(params)
+    .forEach(key =&gt; url.searchParams.append(key, params[key]));
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-auth-google-redirect">
+            <blockquote>
+            <p>Example response (302, Redirect to Google):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;"></code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Invalid code challenge):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The code challenge field format is invalid.&quot;,
+    &quot;errors&quot;: {
+        &quot;code_challenge&quot;: [
+            &quot;The code challenge field format is invalid.&quot;
+        ]
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-v1-auth-google-redirect" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-auth-google-redirect"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-auth-google-redirect"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-auth-google-redirect" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-auth-google-redirect">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-auth-google-redirect" data-method="GET"
+      data-path="api/v1/auth/google/redirect"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-auth-google-redirect', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-auth-google-redirect"
+                    onclick="tryItOut('GETapi-v1-auth-google-redirect');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-auth-google-redirect"
+                    onclick="cancelTryOut('GETapi-v1-auth-google-redirect');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-auth-google-redirect"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/auth/google/redirect</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-auth-google-redirect"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-auth-google-redirect"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                            <h4 class="fancy-heading-panel"><b>Query Parameters</b></h4>
+                                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>code_challenge</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="code_challenge"                data-endpoint="GETapi-v1-auth-google-redirect"
+               value="a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146"
+               data-component="query">
+    <br>
+<p>SHA-256 hash of the code verifier generated by the frontend, encoded as a 64-character lowercase hexadecimal string. Must match the regex /^[a-f0-9]{64}$/. Example: <code>a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146</code></p>
+            </div>
+                </form>
+
+                    <h2 id="authentication-GETapi-v1-auth-google-callback">Google authentication callback</h2>
+
+<p>
+</p>
+
+<p>Handles Google's OAuth 2.0 callback, validates the session
+state, and authenticates or registers the user.</p>
+<p>On success, redirects to the frontend with a short-lived,
+single-use authentication code.</p>
+<p>On failure, redirects to the frontend with an error code.
+This endpoint is intended to be called by Google as part
+of the browser-based authentication flow.</p>
+
+<span id="example-requests-GETapi-v1-auth-google-callback">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://localhost:8000/api/v1/auth/google/callback" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/v1/auth/google/callback"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-auth-google-callback">
+            <blockquote>
+            <p>Example response (302, Successful authentication):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;"></code>
+ </pre>
+            <blockquote>
+            <p>Example response (302, Authentication failed or cancelled):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;"></code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-v1-auth-google-callback" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-auth-google-callback"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-auth-google-callback"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-auth-google-callback" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-auth-google-callback">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-auth-google-callback" data-method="GET"
+      data-path="api/v1/auth/google/callback"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-auth-google-callback', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-auth-google-callback"
+                    onclick="tryItOut('GETapi-v1-auth-google-callback');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-auth-google-callback"
+                    onclick="cancelTryOut('GETapi-v1-auth-google-callback');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-auth-google-callback"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/auth/google/callback</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-auth-google-callback"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-auth-google-callback"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                            <h4 class="fancy-heading-panel"><b>Query Parameters</b></h4>
+                                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>code</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="code"                data-endpoint="GETapi-v1-auth-google-callback"
+               value=""
+               data-component="query">
+    <br>
+<p>The authorization code returned by Google.</p>
+            </div>
+                                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>state</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="state"                data-endpoint="GETapi-v1-auth-google-callback"
+               value=""
+               data-component="query">
+    <br>
+<p>The OAuth state used to validate the authentication session.</p>
+            </div>
+                                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>error</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="error"                data-endpoint="GETapi-v1-auth-google-callback"
+               value=""
+               data-component="query">
+    <br>
+<p>The error returned by Google if authorization fails or is cancelled.</p>
+            </div>
+                </form>
+
+                    <h2 id="authentication-POSTapi-v1-auth-google-exchange">Exchange Google authentication code</h2>
+
+<p>
+</p>
+
+<p>Exchanges a single-use authentication code and its associated
+code verifier for a Laravel Passport access token.</p>
+<p>The authentication code expires after 60 seconds and cannot
+be reused after a successful exchange.</p>
+
+<span id="example-requests-POSTapi-v1-auth-google-exchange">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "http://localhost:8000/api/v1/auth/google/exchange" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"code\": \"aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG\",
+    \"code_verifier\": \"a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4\"
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/v1/auth/google/exchange"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "code": "aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG",
+    "code_verifier": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4"
+};
+
+fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-POSTapi-v1-auth-google-exchange">
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;user&quot;: {
+        &quot;id&quot;: 1,
+        &quot;name&quot;: &quot;John&quot;,
+        &quot;last_name&quot;: &quot;Doe&quot;,
+        &quot;email&quot;: &quot;john@example.com&quot;,
+        &quot;is_google_account&quot;: true,
+        &quot;has_local_password&quot;: false
+    },
+    &quot;token&quot;: &quot;example-access-token&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (401, Invalid or expired authentication code):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Invalid or expired authentication code.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (401, User authentication failed):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Unable to authenticate user.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Validation failed):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The code field is required.&quot;,
+    &quot;errors&quot;: {
+        &quot;code&quot;: [
+            &quot;The code field is required.&quot;
+        ]
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (429, Too many requests):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Too Many Attempts.&quot;
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-POSTapi-v1-auth-google-exchange" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-POSTapi-v1-auth-google-exchange"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-POSTapi-v1-auth-google-exchange"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-POSTapi-v1-auth-google-exchange" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-POSTapi-v1-auth-google-exchange">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-POSTapi-v1-auth-google-exchange" data-method="POST"
+      data-path="api/v1/auth/google/exchange"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-v1-auth-google-exchange', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-POSTapi-v1-auth-google-exchange"
+                    onclick="tryItOut('POSTapi-v1-auth-google-exchange');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-POSTapi-v1-auth-google-exchange"
+                    onclick="cancelTryOut('POSTapi-v1-auth-google-exchange');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-POSTapi-v1-auth-google-exchange"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/v1/auth/google/exchange</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="POSTapi-v1-auth-google-exchange"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="POSTapi-v1-auth-google-exchange"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>code</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="code"                data-endpoint="POSTapi-v1-auth-google-exchange"
+               value="aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG"
+               data-component="body">
+    <br>
+<p>Single-use authentication code returned by Vinsky after successful Google authentication. It expires after 60 seconds. Must contain only letters and numbers. Must be 64 characters. Example: <code>aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>code_verifier</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="code_verifier"                data-endpoint="POSTapi-v1-auth-google-exchange"
+               value="a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4"
+               data-component="body">
+    <br>
+<p>Original 64-character code verifier generated by the frontend. Its SHA-256 hash must match the code challenge submitted when initiating authentication. Must contain only letters and numbers. Must be 64 characters. Example: <code>a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4</code></p>
         </div>
         </form>
 
@@ -4617,7 +5248,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Content-Type: multipart/form-data" \
     --header "Accept: application/json" \
     --form "original_name=Beethoven_Symphony_No_5.pdf"\
-    --form "file=@/private/var/folders/xk/8qfdvcmd4k1fqf2dkwj_1dz00000gn/T/php3al67krdarhv0lngA7y" </code></pre></div>
+    --form "file=@/private/var/folders/xk/8qfdvcmd4k1fqf2dkwj_1dz00000gn/T/php8fpa1q6snc617GmHstW" </code></pre></div>
 
 
 <div class="javascript-example">
@@ -4752,7 +5383,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
                value=""
                data-component="body">
     <br>
-<p>The PDF file containing the musical score. Must be a file. Must not be greater than 10240 kilobytes. Example: <code>/private/var/folders/xk/8qfdvcmd4k1fqf2dkwj_1dz00000gn/T/php3al67krdarhv0lngA7y</code></p>
+<p>The PDF file containing the musical score. Must be a file. Must not be greater than 10240 kilobytes. Example: <code>/private/var/folders/xk/8qfdvcmd4k1fqf2dkwj_1dz00000gn/T/php8fpa1q6snc617GmHstW</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>original_name</code></b>&nbsp;&nbsp;
@@ -5251,7 +5882,8 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <small class="badge badge-darkred">requires authentication</small>
 </p>
 
-
+<p>Returns the authenticated user's profile, including
+information about their authentication method.</p>
 
 <span id="example-requests-GETapi-v1-me">
 <blockquote>Example request:</blockquote>
@@ -5286,19 +5918,19 @@ fetch(url, {
 
 <span id="example-responses-GETapi-v1-me">
             <blockquote>
-            <p>Example response (401):</p>
+            <p>Example response (200):</p>
         </blockquote>
-                <details class="annotation">
-            <summary style="cursor: pointer;">
-                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
-            </summary>
-            <pre><code class="language-http">cache-control: no-cache, private
-content-type: application/json
-access-control-allow-origin: *
- </code></pre></details>         <pre>
+                <pre>
 
 <code class="language-json" style="max-height: 300px;">{
-    &quot;message&quot;: &quot;Unauthenticated.&quot;
+    &quot;data&quot;: {
+        &quot;id&quot;: 1,
+        &quot;name&quot;: &quot;John&quot;,
+        &quot;last_name&quot;: &quot;Doe&quot;,
+        &quot;email&quot;: &quot;john@example.com&quot;,
+        &quot;is_google_account&quot;: false,
+        &quot;has_local_password&quot;: true
+    }
 }</code>
  </pre>
     </span>
@@ -5387,13 +6019,49 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                         </form>
 
-                    <h2 id="users-PUTapi-v1-me">Update profile</h2>
+    <h3>Response</h3>
+    <h4 class="fancy-heading-panel"><b>Response Fields</b></h4>
+    <div style=" padding-left: 28px;  clear: unset;">
+        <details>
+            <summary style="padding-bottom: 10px;">
+                <b style="line-height: 2;"><code>data</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+
+            </summary>
+                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>is_google_account</code></b>&nbsp;&nbsp;
+<small>boolean</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Whether the account is associated with Google authentication.</p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>has_local_password</code></b>&nbsp;&nbsp;
+<small>boolean</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Whether the user has a local password.</p>
+                    </div>
+                                    </details>
+        </div>
+                        <h2 id="users-PUTapi-v1-me">Update profile</h2>
 
 <p>
 <small class="badge badge-darkred">requires authentication</small>
 </p>
 
-
+<p>Updates the authenticated user's personal information.</p>
+<p>Changing the email address requires the current password,
+resets email verification, and revokes all access tokens.
+A verification email is requested for the new address.
+The user must verify it before signing in again.</p>
+<p>Google accounts can update their name and last name,
+but cannot change their email address.</p>
 
 <span id="example-requests-PUTapi-v1-me">
 <blockquote>Example request:</blockquote>
@@ -5406,9 +6074,9 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"name\": \"Wolfgang Amadeus\",
-    \"last_name\": \"Mozart\",
-    \"email\": \"mozart@member.com\"
+    \"name\": \"John\",
+    \"last_name\": \"Doe\",
+    \"email\": \"john@example.com\"
 }"
 </code></pre></div>
 
@@ -5425,9 +6093,9 @@ const headers = {
 };
 
 let body = {
-    "name": "Wolfgang Amadeus",
-    "last_name": "Mozart",
-    "email": "mozart@member.com"
+    "name": "John",
+    "last_name": "Doe",
+    "email": "john@example.com"
 };
 
 fetch(url, {
@@ -5439,7 +6107,65 @@ fetch(url, {
 </span>
 
 <span id="example-responses-PUTapi-v1-me">
-</span>
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;data&quot;: {
+        &quot;id&quot;: 1,
+        &quot;name&quot;: &quot;Updated John&quot;,
+        &quot;last_name&quot;: &quot;Doe&quot;,
+        &quot;email&quot;: &quot;updated@example.com&quot;,
+        &quot;is_google_account&quot;: false,
+        &quot;has_local_password&quot;: true
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Invalid or missing current password):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The current password is required and must be correct to change your email address.&quot;,
+    &quot;errors&quot;: {
+        &quot;current_password&quot;: [
+            &quot;The current password is required and must be correct to change your email address.&quot;
+        ]
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Google account email change):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Google accounts cannot change their email address.&quot;,
+    &quot;errors&quot;: {
+        &quot;email&quot;: [
+            &quot;Google accounts cannot change their email address.&quot;
+        ]
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Email already in use):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The email has already been taken.&quot;,
+    &quot;errors&quot;: {
+        &quot;email&quot;: [
+            &quot;The email has already been taken.&quot;
+        ]
+    }
+}</code>
+ </pre>
+    </span>
 <span id="execution-results-PUTapi-v1-me" hidden>
     <blockquote>Received response<span
                 id="execution-response-status-PUTapi-v1-me"></span>:
@@ -5531,10 +6257,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="name"                data-endpoint="PUTapi-v1-me"
-               value="Wolfgang Amadeus"
+               value="John"
                data-component="body">
     <br>
-<p>The user's first name. Example: <code>Wolfgang Amadeus</code></p>
+<p>The user's first name. Example: <code>John</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>last_name</code></b>&nbsp;&nbsp;
@@ -5543,10 +6269,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="last_name"                data-endpoint="PUTapi-v1-me"
-               value="Mozart"
+               value="Doe"
                data-component="body">
     <br>
-<p>The user's last name. Example: <code>Mozart</code></p>
+<p>The user's last name. Example: <code>Doe</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>email</code></b>&nbsp;&nbsp;
@@ -5555,10 +6281,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="email"                data-endpoint="PUTapi-v1-me"
-               value="mozart@member.com"
+               value="john@example.com"
                data-component="body">
     <br>
-<p>The user's new email, must be unique. Must be a valid email address. Example: <code>mozart@member.com</code></p>
+<p>The user's email address. Changing it requires the current password, resets email verification, and revokes all active access tokens. Google accounts cannot change their email address. Must be a valid email address. Example: <code>john@example.com</code></p>
         </div>
         </form>
 
@@ -5568,7 +6294,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <small class="badge badge-darkred">requires authentication</small>
 </p>
 
-
+<p>Updates the authenticated user's local password.
+The current password must be provided and validated.</p>
+<p>Accounts without a local password, including accounts
+registered exclusively through Google, cannot use this endpoint.</p>
 
 <span id="example-requests-PUTapi-v1-me-password">
 <blockquote>Example request:</blockquote>
@@ -5612,7 +6341,44 @@ fetch(url, {
 </span>
 
 <span id="example-responses-PUTapi-v1-me-password">
-</span>
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Password updated successfully.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Incorrect current password):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;The current password is incorrect.&quot;,
+    &quot;errors&quot;: {
+        &quot;current_password&quot;: [
+            &quot;The current password is incorrect.&quot;
+        ]
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Account without local password):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Your account does not have a local password.&quot;,
+    &quot;errors&quot;: {
+        &quot;current_password&quot;: [
+            &quot;Your account does not have a local password.&quot;
+        ]
+    }
+}</code>
+ </pre>
+    </span>
 <span id="execution-results-PUTapi-v1-me-password" hidden>
     <blockquote>Received response<span
                 id="execution-response-status-PUTapi-v1-me-password"></span>:
@@ -5729,7 +6495,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <small class="badge badge-darkred">requires authentication</small>
 </p>
 
-
+<p>Permanently deletes the authenticated user's account
+and revokes all associated access tokens.</p>
+<p>Users who administer an orchestra cannot delete their
+account while they retain that responsibility.</p>
 
 <span id="example-requests-DELETEapi-v1-me">
 <blockquote>Example request:</blockquote>
@@ -5763,7 +6532,20 @@ fetch(url, {
 </span>
 
 <span id="example-responses-DELETEapi-v1-me">
-</span>
+            <blockquote>
+            <p>Example response (204):</p>
+        </blockquote>
+                <pre>
+<code>Empty response</code>
+ </pre>
+            <blockquote>
+            <p>Example response (409, User is an orchestra administrator):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;"></code>
+ </pre>
+    </span>
 <span id="execution-results-DELETEapi-v1-me" hidden>
     <blockquote>Received response<span
                 id="execution-response-status-DELETEapi-v1-me"></span>:

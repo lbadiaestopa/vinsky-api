@@ -32,11 +32,11 @@ class LoginRequest extends FormRequest
     {
         return [
             'email' => [
-                'description' => "The user's email used at registration.",
+                'description' => "The user's current email address. It must be verified before authentication.",
                 'example' => 'beethoven@admin.com',
             ],
             'password' => [
-                'description' => "The user's password used at registration.",
+                'description' => "The user's current local password. Accounts registered exclusively through Google must use the Google authentication flow instead.",
                 'example' => 'password',
             ],
         ];

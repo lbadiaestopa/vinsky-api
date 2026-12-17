@@ -16,9 +16,53 @@ class LoginController extends Controller
     /**
      * Login
      *
+     * Authenticates a user using their email address and local
+     * password and returns a Laravel Passport access token.
+     *
+     * Only users with a verified email address can log in.
+     * Users who have changed their email address must verify
+     * the new address before signing in again.
+     *
+     * Accounts registered exclusively through Google cannot
+     * authenticate using this endpoint and must use the
+     * Google authentication flow instead.
+     *
      * @unauthenticated
-     * 
+     *
      * @group Authentication
+     *
+     * @response 200 {
+     *   "user": {
+     *     "id": 1,
+     *     "name": "Ludwig",
+     *     "last_name": "van Beethoven",
+     *     "email": "beethoven@admin.com",
+     *     "is_google_account": false,
+     *     "has_local_password": true
+     *   },
+     *   "token": "example-access-token"
+     * }
+     *
+     * @response 401 scenario="Invalid credentials or account without local password" {
+     *   "message": "Invalid credentials"
+     * }
+     *
+     * @response 403 scenario="Email address not verified" {
+     *   "message": "Please verify your email address before logging in."
+     * }
+     *
+     * @response 422 scenario="Validation failed" {
+     *   "message": "The email field is required.",
+     *   "errors": {
+     *     "email": [
+     *       "The email field is required."
+     *     ]
+     *   }
+     * }
+     *
+     * @responseField user.is_google_account boolean Whether the account is associated with Google authentication.
+     * @responseField user.has_local_password boolean Whether the user has a local password.
+     * @responseField token string Laravel Passport personal access token used to authenticate subsequent API requests.
      */
     public function store(LoginRequest $request)
     {
