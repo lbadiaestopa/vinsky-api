@@ -15,7 +15,9 @@ endpoints:
       subgroup: ''
       subgroupDescription: ''
       title: 'Get profile'
-      description: ''
+      description: |-
+        Returns the authenticated user's profile, including
+        information about their authentication method.
       authenticated: true
       deprecated: false
     headers:
@@ -32,14 +34,43 @@ endpoints:
     responses:
       -
         custom: []
-        status: 401
-        content: '{"message":"Unauthenticated."}'
-        headers:
-          cache-control: 'no-cache, private'
-          content-type: application/json
-          access-control-allow-origin: '*'
-        description: null
-    responseFields: []
+        status: 200
+        content: |-
+          {
+            "data": {
+              "id": 1,
+              "name": "John",
+              "last_name": "Doe",
+              "email": "john@example.com",
+              "is_google_account": false,
+              "has_local_password": true
+            }
+          }
+        headers: []
+        description: ''
+    responseFields:
+      data.is_google_account:
+        custom: []
+        name: data.is_google_account
+        description: 'Whether the account is associated with Google authentication.'
+        required: false
+        example: null
+        type: boolean
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      data.has_local_password:
+        custom: []
+        name: data.has_local_password
+        description: 'Whether the user has a local password.'
+        required: false
+        example: null
+        type: boolean
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
     auth:
       - headers
       - Authorization
@@ -59,7 +90,16 @@ endpoints:
       subgroup: ''
       subgroupDescription: ''
       title: 'Update profile'
-      description: ''
+      description: |-
+        Updates the authenticated user's personal information.
+
+        Changing the email address requires the current password,
+        resets email verification, and revokes all access tokens.
+        A verification email is requested for the new address.
+        The user must verify it before signing in again.
+
+        Google accounts can update their name and last name,
+        but cannot change their email address.
       authenticated: true
       deprecated: false
     headers:
@@ -76,7 +116,7 @@ endpoints:
         name: name
         description: "The user's first name."
         required: true
-        example: 'Wolfgang Amadeus'
+        example: John
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -87,7 +127,7 @@ endpoints:
         name: last_name
         description: "The user's last name."
         required: true
-        example: Mozart
+        example: Doe
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -96,20 +136,78 @@ endpoints:
       email:
         custom: []
         name: email
-        description: "The user's new email, must be unique. Must be a valid email address."
+        description: "The user's email address. Changing it requires the current password, resets email verification, and revokes all active access tokens. Google accounts cannot change their email address. Must be a valid email address."
         required: true
-        example: mozart@member.com
+        example: john@example.com
         type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanBodyParameters:
-      name: 'Wolfgang Amadeus'
-      last_name: Mozart
-      email: mozart@member.com
+      name: John
+      last_name: Doe
+      email: john@example.com
     fileParameters: []
-    responses: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: |-
+          {
+            "data": {
+              "id": 1,
+              "name": "Updated John",
+              "last_name": "Doe",
+              "email": "updated@example.com",
+              "is_google_account": false,
+              "has_local_password": true
+            }
+          }
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The current password is required and must be correct to change your email address.",
+            "errors": {
+              "current_password": [
+                "The current password is required and must be correct to change your email address."
+              ]
+            }
+          }
+        headers: []
+        description: 'Invalid or missing current password'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "Google accounts cannot change their email address.",
+            "errors": {
+              "email": [
+                "Google accounts cannot change their email address."
+              ]
+            }
+          }
+        headers: []
+        description: 'Google account email change'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The email has already been taken.",
+            "errors": {
+              "email": [
+                "The email has already been taken."
+              ]
+            }
+          }
+        headers: []
+        description: 'Email already in use'
     responseFields: []
     auth:
       - headers
@@ -130,7 +228,12 @@ endpoints:
       subgroup: ''
       subgroupDescription: ''
       title: 'Update password'
-      description: ''
+      description: |-
+        Updates the authenticated user's local password.
+        The current password must be provided and validated.
+
+        Accounts without a local password, including accounts
+        registered exclusively through Google, cannot use this endpoint.
       authenticated: true
       deprecated: false
     headers:
@@ -168,7 +271,44 @@ endpoints:
       current_password: securePassword123
       password: newSecurePassword123
     fileParameters: []
-    responses: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: |-
+          {
+            "message": "Password updated successfully."
+          }
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "The current password is incorrect.",
+            "errors": {
+              "current_password": [
+                "The current password is incorrect."
+              ]
+            }
+          }
+        headers: []
+        description: 'Incorrect current password'
+      -
+        custom: []
+        status: 422
+        content: |-
+          {
+            "message": "Your account does not have a local password.",
+            "errors": {
+              "current_password": [
+                "Your account does not have a local password."
+              ]
+            }
+          }
+        headers: []
+        description: 'Account without local password'
     responseFields: []
     auth:
       - headers
@@ -189,7 +329,12 @@ endpoints:
       subgroup: ''
       subgroupDescription: ''
       title: 'Delete profile'
-      description: ''
+      description: |-
+        Permanently deletes the authenticated user's account
+        and revokes all associated access tokens.
+
+        Users who administer an orchestra cannot delete their
+        account while they retain that responsibility.
       authenticated: true
       deprecated: false
     headers:
@@ -203,7 +348,19 @@ endpoints:
     bodyParameters: []
     cleanBodyParameters: []
     fileParameters: []
-    responses: []
+    responses:
+      -
+        custom: []
+        status: 204
+        content: '{}'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 409
+        content: ''
+        headers: []
+        description: 'User is an orchestra administrator'
     responseFields: []
     auth:
       - headers

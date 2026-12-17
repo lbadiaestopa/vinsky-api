@@ -74,9 +74,100 @@ paths:
     post:
       summary: Login
       operationId: login
-      description: ''
+      description: "Authenticates a user using their email address and local\npassword and returns a Laravel Passport access token.\n\nOnly users with a verified email address can log in.\nUsers who have changed their email address must verify\nthe new address before signing in again.\n\nAccounts registered exclusively through Google cannot\nauthenticate using this endpoint and must use the\nGoogle authentication flow instead."
       parameters: []
-      responses: {}
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  user:
+                    id: 1
+                    name: Ludwig
+                    last_name: 'van Beethoven'
+                    email: beethoven@admin.com
+                    is_google_account: false
+                    has_local_password: true
+                  token: example-access-token
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: Ludwig
+                      last_name:
+                        type: string
+                        example: 'van Beethoven'
+                      email:
+                        type: string
+                        example: beethoven@admin.com
+                      is_google_account:
+                        type: boolean
+                        example: false
+                        description: 'Whether the account is associated with Google authentication.'
+                      has_local_password:
+                        type: boolean
+                        example: true
+                        description: 'Whether the user has a local password.'
+                  token:
+                    type: string
+                    example: example-access-token
+                    description: 'Laravel Passport personal access token used to authenticate subsequent API requests.'
+        401:
+          description: 'Invalid credentials or account without local password'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Invalid credentials'
+                properties:
+                  message:
+                    type: string
+                    example: 'Invalid credentials'
+        403:
+          description: 'Email address not verified'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please verify your email address before logging in.'
+                properties:
+                  message:
+                    type: string
+                    example: 'Please verify your email address before logging in.'
+        422:
+          description: 'Validation failed'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The email field is required.'
+                  errors:
+                    email:
+                      - 'The email field is required.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The email field is required.'
+                  errors:
+                    type: object
+                    properties:
+                      email:
+                        type: array
+                        example:
+                          - 'The email field is required.'
+                        items:
+                          type: string
       tags:
         - Authentication
       requestBody:
@@ -88,15 +179,246 @@ paths:
               properties:
                 email:
                   type: string
-                  description: "The user's email used at registration. Must be a valid email address."
+                  description: "The user's current email address. It must be verified before authentication. Must be a valid email address."
                   example: beethoven@admin.com
                 password:
                   type: string
-                  description: "The user's password used at registration."
+                  description: "The user's current local password. Accounts registered exclusively through Google must use the Google authentication flow instead."
                   example: password
               required:
                 - email
                 - password
+      security: []
+  /api/v1/auth/google/redirect:
+    get:
+      summary: 'Redirect to Google'
+      operationId: redirectToGoogle
+      description: "Initiates Google OAuth 2.0 authentication and stores the\nSHA-256 code challenge in the user's session.\nThe browser is redirected to Google's authorization page."
+      parameters:
+        -
+          in: query
+          name: code_challenge
+          description: 'SHA-256 hash of the code verifier generated by the frontend, encoded as a 64-character lowercase hexadecimal string. Must match the regex /^[a-f0-9]{64}$/.'
+          example: a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146
+          required: true
+          schema:
+            type: string
+            description: 'SHA-256 hash of the code verifier generated by the frontend, encoded as a 64-character lowercase hexadecimal string. Must match the regex /^[a-f0-9]{64}$/.'
+            example: a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146a3f5c8d2e7b90146
+      responses:
+        302:
+          description: 'Redirect to Google'
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ''
+        422:
+          description: 'Invalid code challenge'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The code challenge field format is invalid.'
+                  errors:
+                    code_challenge:
+                      - 'The code challenge field format is invalid.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The code challenge field format is invalid.'
+                  errors:
+                    type: object
+                    properties:
+                      code_challenge:
+                        type: array
+                        example:
+                          - 'The code challenge field format is invalid.'
+                        items:
+                          type: string
+      tags:
+        - Authentication
+      security: []
+  /api/v1/auth/google/callback:
+    get:
+      summary: 'Google authentication callback'
+      operationId: googleAuthenticationCallback
+      description: "Handles Google's OAuth 2.0 callback, validates the session\nstate, and authenticates or registers the user.\n\nOn success, redirects to the frontend with a short-lived,\nsingle-use authentication code.\n\nOn failure, redirects to the frontend with an error code.\nThis endpoint is intended to be called by Google as part\nof the browser-based authentication flow."
+      parameters:
+        -
+          in: query
+          name: code
+          description: 'The authorization code returned by Google.'
+          example: null
+          required: false
+          schema:
+            type: string
+            description: 'The authorization code returned by Google.'
+            example: null
+        -
+          in: query
+          name: state
+          description: 'The OAuth state used to validate the authentication session.'
+          example: null
+          required: false
+          schema:
+            type: string
+            description: 'The OAuth state used to validate the authentication session.'
+            example: null
+        -
+          in: query
+          name: error
+          description: 'The error returned by Google if authorization fails or is cancelled.'
+          example: null
+          required: false
+          schema:
+            type: string
+            description: 'The error returned by Google if authorization fails or is cancelled.'
+            example: null
+      responses:
+        302:
+          description: ''
+          content:
+            text/plain:
+              schema:
+                oneOf:
+                  - description: 'Successful authentication'
+                    type: string
+                    example: ''
+                  - description: 'Authentication failed or cancelled'
+                    type: string
+                    example: ''
+      tags:
+        - Authentication
+      security: []
+  /api/v1/auth/google/exchange:
+    post:
+      summary: 'Exchange Google authentication code'
+      operationId: exchangeGoogleAuthenticationCode
+      description: "Exchanges a single-use authentication code and its associated\ncode verifier for a Laravel Passport access token.\n\nThe authentication code expires after 60 seconds and cannot\nbe reused after a successful exchange."
+      parameters: []
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  user:
+                    id: 1
+                    name: John
+                    last_name: Doe
+                    email: john@example.com
+                    is_google_account: true
+                    has_local_password: false
+                  token: example-access-token
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: John
+                      last_name:
+                        type: string
+                        example: Doe
+                      email:
+                        type: string
+                        example: john@example.com
+                      is_google_account:
+                        type: boolean
+                        example: true
+                      has_local_password:
+                        type: boolean
+                        example: false
+                  token:
+                    type: string
+                    example: example-access-token
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  -
+                    description: 'Invalid or expired authentication code'
+                    type: object
+                    example:
+                      message: 'Invalid or expired authentication code.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'Invalid or expired authentication code.'
+                  -
+                    description: 'User authentication failed'
+                    type: object
+                    example:
+                      message: 'Unable to authenticate user.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'Unable to authenticate user.'
+        422:
+          description: 'Validation failed'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The code field is required.'
+                  errors:
+                    code:
+                      - 'The code field is required.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The code field is required.'
+                  errors:
+                    type: object
+                    properties:
+                      code:
+                        type: array
+                        example:
+                          - 'The code field is required.'
+                        items:
+                          type: string
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too Many Attempts.'
+                properties:
+                  message:
+                    type: string
+                    example: 'Too Many Attempts.'
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  description: 'Single-use authentication code returned by Vinsky after successful Google authentication. It expires after 60 seconds. Must contain only letters and numbers. Must be 64 characters.'
+                  example: aB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fGaB3dE7fG
+                code_verifier:
+                  type: string
+                  description: 'Original 64-character code verifier generated by the frontend. Its SHA-256 hash must match the code challenge submitted when initiating authentication. Must contain only letters and numbers. Must be 64 characters.'
+                  example: a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4
+              required:
+                - code
+                - code_verifier
       security: []
   /api/v1/logout:
     post:
@@ -919,29 +1241,160 @@ paths:
     get:
       summary: 'Get profile'
       operationId: getProfile
-      description: ''
+      description: "Returns the authenticated user's profile, including\ninformation about their authentication method."
       parameters: []
       responses:
-        401:
+        200:
           description: ''
           content:
             application/json:
               schema:
                 type: object
                 example:
-                  message: Unauthenticated.
+                  data:
+                    id: 1
+                    name: John
+                    last_name: Doe
+                    email: john@example.com
+                    is_google_account: false
+                    has_local_password: true
                 properties:
-                  message:
-                    type: string
-                    example: Unauthenticated.
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: John
+                      last_name:
+                        type: string
+                        example: Doe
+                      email:
+                        type: string
+                        example: john@example.com
+                      is_google_account:
+                        type: boolean
+                        example: false
+                        description: 'Whether the account is associated with Google authentication.'
+                      has_local_password:
+                        type: boolean
+                        example: true
+                        description: 'Whether the user has a local password.'
       tags:
         - Users
     put:
       summary: 'Update profile'
       operationId: updateProfile
-      description: ''
+      description: "Updates the authenticated user's personal information.\n\nChanging the email address requires the current password,\nresets email verification, and revokes all access tokens.\nA verification email is requested for the new address.\nThe user must verify it before signing in again.\n\nGoogle accounts can update their name and last name,\nbut cannot change their email address."
       parameters: []
-      responses: {}
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  data:
+                    id: 1
+                    name: 'Updated John'
+                    last_name: Doe
+                    email: updated@example.com
+                    is_google_account: false
+                    has_local_password: true
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: 'Updated John'
+                      last_name:
+                        type: string
+                        example: Doe
+                      email:
+                        type: string
+                        example: updated@example.com
+                      is_google_account:
+                        type: boolean
+                        example: false
+                      has_local_password:
+                        type: boolean
+                        example: true
+        422:
+          description: ''
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  -
+                    description: 'Invalid or missing current password'
+                    type: object
+                    example:
+                      message: 'The current password is required and must be correct to change your email address.'
+                      errors:
+                        current_password:
+                          - 'The current password is required and must be correct to change your email address.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'The current password is required and must be correct to change your email address.'
+                      errors:
+                        type: object
+                        properties:
+                          current_password:
+                            type: array
+                            example:
+                              - 'The current password is required and must be correct to change your email address.'
+                            items:
+                              type: string
+                  -
+                    description: 'Google account email change'
+                    type: object
+                    example:
+                      message: 'Google accounts cannot change their email address.'
+                      errors:
+                        email:
+                          - 'Google accounts cannot change their email address.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'Google accounts cannot change their email address.'
+                      errors:
+                        type: object
+                        properties:
+                          email:
+                            type: array
+                            example:
+                              - 'Google accounts cannot change their email address.'
+                            items:
+                              type: string
+                  -
+                    description: 'Email already in use'
+                    type: object
+                    example:
+                      message: 'The email has already been taken.'
+                      errors:
+                        email:
+                          - 'The email has already been taken.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'The email has already been taken.'
+                      errors:
+                        type: object
+                        properties:
+                          email:
+                            type: array
+                            example:
+                              - 'The email has already been taken.'
+                            items:
+                              type: string
       tags:
         - Users
       requestBody:
@@ -954,15 +1407,15 @@ paths:
                 name:
                   type: string
                   description: "The user's first name."
-                  example: 'Wolfgang Amadeus'
+                  example: John
                 last_name:
                   type: string
                   description: "The user's last name."
-                  example: Mozart
+                  example: Doe
                 email:
                   type: string
-                  description: "The user's new email, must be unique. Must be a valid email address."
-                  example: mozart@member.com
+                  description: "The user's email address. Changing it requires the current password, resets email verification, and revokes all active access tokens. Google accounts cannot change their email address. Must be a valid email address."
+                  example: john@example.com
               required:
                 - name
                 - last_name
@@ -970,18 +1423,93 @@ paths:
     delete:
       summary: 'Delete profile'
       operationId: deleteProfile
-      description: ''
+      description: "Permanently deletes the authenticated user's account\nand revokes all associated access tokens.\n\nUsers who administer an orchestra cannot delete their\naccount while they retain that responsibility."
       parameters: []
-      responses: {}
+      responses:
+        204:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example: {}
+                properties: {}
+        409:
+          description: 'User is an orchestra administrator'
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ''
       tags:
         - Users
   /api/v1/me/password:
     put:
       summary: 'Update password'
       operationId: updatePassword
-      description: ''
+      description: "Updates the authenticated user's local password.\nThe current password must be provided and validated.\n\nAccounts without a local password, including accounts\nregistered exclusively through Google, cannot use this endpoint."
       parameters: []
-      responses: {}
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Password updated successfully.'
+                properties:
+                  message:
+                    type: string
+                    example: 'Password updated successfully.'
+        422:
+          description: ''
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  -
+                    description: 'Incorrect current password'
+                    type: object
+                    example:
+                      message: 'The current password is incorrect.'
+                      errors:
+                        current_password:
+                          - 'The current password is incorrect.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'The current password is incorrect.'
+                      errors:
+                        type: object
+                        properties:
+                          current_password:
+                            type: array
+                            example:
+                              - 'The current password is incorrect.'
+                            items:
+                              type: string
+                  -
+                    description: 'Account without local password'
+                    type: object
+                    example:
+                      message: 'Your account does not have a local password.'
+                      errors:
+                        current_password:
+                          - 'Your account does not have a local password.'
+                    properties:
+                      message:
+                        type: string
+                        example: 'Your account does not have a local password.'
+                      errors:
+                        type: object
+                        properties:
+                          current_password:
+                            type: array
+                            example:
+                              - 'Your account does not have a local password.'
+                            items:
+                              type: string
       tags:
         - Users
       requestBody:

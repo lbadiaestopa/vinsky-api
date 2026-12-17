@@ -241,7 +241,10 @@ return [
             Defaults::RESPONSES_STRATEGIES,
             Strategies\Responses\ResponseCalls::withSettings(
                 only: ['GET *'],
-                // Recommended: disable debug mode in response calls to avoid error stack traces in responses
+                except: [
+                    'GET api/v1/auth/google/redirect',
+                    'GET api/v1/auth/google/callback',
+                ],
                 config: [
                     'app.debug' => false,
                 ]
